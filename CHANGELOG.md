@@ -2,6 +2,18 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## v2.3.0 — 2026-12-03
+
+### 适配
+
+- NSO App 升级到 **3.6.0**（Coral 360）；`app_version` 默认值更新为 3.6.0。
+- f / encrypt / decrypt 请求遇到 `502/503/504` 时自动重试 4 次（间隔递增）。
+- 轮询遇到 9427 或 f 服务 5xx 时退避到 1 小时，避免在 nxapi 迁移/限流期间反复请求。
+
+### 说明
+
+- 3.6.0 刚上线时 nxapi 公共实例的 worker 可能短暂不足，表现为 f 接口 503；服务恢复后无需重新登录。
+
 ## v2.2.4 — 2026-11-04
 
 ### 变更

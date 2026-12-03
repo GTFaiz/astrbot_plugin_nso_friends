@@ -38,9 +38,15 @@ TOKEN_URL = "https://accounts.nintendo.com/connect/1.0.0/api/token"
 USERS_ME_URL = "https://api.accounts.nintendo.com/2.0.0/users/me"
 NSO_API_BASE = "https://api-lp1.znc.srv.nintendo.net"
 
-DEFAULT_APP_VERSION = "3.5.0"
+DEFAULT_APP_VERSION = "3.6.0"
 DEFAULT_F_API_URL = "https://nxapi-znca-api.fancy.org.uk/api/znca/f"
 DEFAULT_F_TOKEN_URL = "https://nxapi-auth.fancy.org.uk/api/oauth/token"
+
+# f 服务挂在 Cloudflare 后面，源站抖动时会返回 520-530；
+# 这类错误重试一两次基本都能恢复，没必要让整条指令直接失败。
+_F_RETRYABLE_STATUSES = frozenset(
+    {429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 529, 530}
+)
 DEFAULT_F_SCOPE = "ca:gf ca:er ca:dr"
 # 取自 nxapi 源码 src/api/coral.ts 的 ZNCA_API_COMPATIBILITY_VERSION。
 # 它是客户端兼容性标记（不是密钥）；nxapi-auth 若为你的客户端签发单独的值，请在配置里覆盖。
@@ -410,12 +416,15 @@ class NintendoAuth:
         if encrypt_request is not None:
             body["encrypt_token_request"] = encrypt_request
 
-        for attempt in range(2):
+        for attempt in range(4):
             headers = await self._f_headers()
             headers.update({"Content-Type": "application/json", "Accept": "application/json"})
             response = await self._request("POST", self.f_api_url, headers=headers, json=body)
             if response.status_code == 401 and attempt == 0 and self._f_client_id:
                 self._f_token = ""
+                continue
+            if response.status_code in (502, 503, 504) and attempt < 3:
+                await asyncio.sleep(2 + attempt * 2)
                 continue
             if response.status_code != 200:
                 self._raise_f_error(response, "获取 f 参数")
@@ -514,7 +523,8 @@ class NintendoAuth:
 
     # ---------------------------------------------------------- 加解密
     async def _encrypt_request(self, url: str, token: str | None, data: str) -> bytes:
-        for attempt in range(2):
+        attempts = 3
+        for attempt in range(attempts):
             headers = await self._f_headers()
             headers.update({"Content-Type": "application/json", "Accept": "application/json"})
             response = await self._request(
@@ -526,6 +536,9 @@ class NintendoAuth:
             if response.status_code == 401 and attempt == 0 and self._f_client_id:
                 self._f_token = ""
                 continue
+            if response.status_code in _F_RETRYABLE_STATUSES and attempt < attempts - 1:
+                await asyncio.sleep(0.6 * (attempt + 1))
+                continue
             if response.status_code != 200:
                 self._raise_f_error(response, "加密请求")
             payload = self._json(response, "encrypt-request 接口")
@@ -536,7 +549,8 @@ class NintendoAuth:
         raise NsoApiError("encrypt-request 重试后仍然失败。")
 
     async def _decrypt_response(self, data: bytes) -> str:
-        for attempt in range(2):
+        attempts = 3
+        for attempt in range(attempts):
             headers = await self._f_headers()
             headers.update({"Content-Type": "application/json", "Accept": "text/plain"})
             response = await self._request(
@@ -547,6 +561,9 @@ class NintendoAuth:
             )
             if response.status_code == 401 and attempt == 0 and self._f_client_id:
                 self._f_token = ""
+                continue
+            if response.status_code in _F_RETRYABLE_STATUSES and attempt < attempts - 1:
+                await asyncio.sleep(0.6 * (attempt + 1))
                 continue
             if response.status_code != 200:
                 self._raise_f_error(response, "解密响应")
@@ -625,11 +642,13 @@ class NintendoAuth:
             detail = str(payload.get("error_description") or payload.get("error_message") or payload.get("error") or "")
         except ValueError:
             detail = response.text[:160]
+        if not detail:
+            detail = "无响应体"
         hint = ""
         if response.status_code in (401, 403):
             hint = "（客户端未获授权或 token 无效，请检查 f_api_client_id / f_api_client_secret / scope）"
-        elif response.status_code in (500, 502, 503, 504):
-            hint = "（f 服务不可用；请检查 f_api_url / 网络，或改用自建服务）"
+        elif response.status_code in _F_RETRYABLE_STATUSES:
+            hint = "（f 服务暂时不可用，已重试仍失败；请稍后重试，或检查 f_api_url / 网络）"
         raise NsoApiError(
             f"{action}失败（HTTP {response.status_code}）：{detail}{hint}",
             http_status=response.status_code,

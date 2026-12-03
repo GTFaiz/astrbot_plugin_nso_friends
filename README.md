@@ -10,14 +10,14 @@ AstrBot 插件：轮询 Nintendo Switch Online 好友状态，好友**开始游�
 
 ## 协议版本（重要）
 
-本仓库 v2.0.0 起已切换到 **Coral 3.5.0 / nxapi 加密协议**，不再使用 2023 年 [NSO-API wiki](https://github.com/sodiumts/NSO-API/wiki) 里的 v3 明文接口：
+本仓库 v2.0.0 起已切换到 **Coral 3.6.0 / nxapi 加密协议**，不再使用 2023 年 [NSO-API wiki](https://github.com/sodiumts/NSO-API/wiki) 里的 v3 明文接口：
 
 - `/v4/Account/Login`、`/v4/Friend/List`
 - 所有 Coral 请求体和响应都经 `/encrypt-request`、`/decrypt-response` 加密/解密
 - `f` 参数由 [nxapi-znca-api](https://github.com/samuelthomas2774/nxapi-znca-api) 生成
   （源码在 [GitLab](https://gitlab.fancy.org.uk/samuel/nxapi)）
 - OAuth 2 `client_credentials`，scope 为 `ca:gf ca:er ca:dr`
-- `X-znca-Version: 3.5.0`、`X-znca-Client-Version` 等请求头
+- `X-znca-Version: 3.6.0`、`X-znca-Client-Version` 等请求头
 
 因此插件**必须**配置一个可用的 nxapi f/加解密服务，并拿到对应客户端凭据；纯 session_token 无法完成登录。
 
@@ -29,7 +29,7 @@ AstrBot 插件：轮询 Nintendo Switch Online 好友状态，好友**开始游�
   - 好友结束游玩 → 可选文本推送（含本次观测时长）
   - 首次启动只建立快照，不会把当前所有在玩的好友一次性刷屏
 - **游戏卡片渲染**：游戏封面 + 好友头像 + 游戏名 + 官方累计时长 + 首次游玩 + 本次开始时间。默认用 **Pillow 本地渲染**（不依赖 T2I / 网络），也可切换 AstrBot T2I；失败自动降级为文本 + 封面图
-- **好友查询**：`/nso 查询 好友` 出详情卡片；`/nso 记录 好友` 显示官方累计时长 + 本地观测到的游玩区间
+- **好友查询**：`/nso 查询 好友` 出详情卡片；`/nso 记录 好友` 显示官方累计时长 + 本地观测到的游玩区间；`/nso 游玩记录 好友` 拉取官方 PlayLog（最近玩过的游戏与累计时长）
 - **分群订阅**：每个群/私聊独立开关，可只监控指定好友；登录后自动订阅当前会话
 - **凭证维护**：`webApiServerCredential` 过期或返回 `9404` 时自动重新登录
 - **好友管理（管理员）**：按好友码查人并发送申请、查看收到的/已发的申请、接受/拒绝/撤回；发送前需要二次确认
@@ -103,6 +103,40 @@ http://192.168.0.3:12345/api/znca/f
 | `/nso 好友` | 好友在线/游玩概览 | 所有人 |
 | `/nso 查询 <好友>` | 好友当前游戏详情卡片 | 所有人 |
 | `/nso 记录 <好友>` | 官方累计时长 + 本地观测记录 | 所有人 |
+| `/nso 游玩记录 <好友>` | 官方 PlayLog 卡片：最近玩过的游戏与累计时长 | 所有人 |
+
+## PlayStation Network（`/psn`）
+
+同一个插件内附带的 PSN 好友监控，与 NSO 部分完全独立（各自的配置、登录态、订阅、轮询）。
+
+| 指令 | 说明 | 权限 |
+| --- | --- | --- |
+| `/psn 登录` | 查看 NPSSO 获取方法 | 管理员 |
+| `/psn 登录 <NPSSO>` | 完成绑定 | 管理员 |
+| `/psn 登出` | 清除本地登录态与好友快照 | 管理员 |
+| `/psn 好友` | 好友在线/游玩概览 | 所有人 |
+| `/psn 查询 <好友>` | 好友当前游戏详情卡片 | 所有人 |
+| `/psn 游玩记录 <好友>` | 游玩记录卡片：累计时长 / 次数 / 最近游玩 | 所有人 |
+| `/psn 订阅 [好友,…]` | 本会话开启推送 | 所有人 |
+| `/psn 退订` | 关闭本会话推送 | 所有人 |
+| `/psn 订阅列表` | 查看本会话订阅状态 | 所有人 |
+| `/psn 状态` | 登录、轮询、推送状态 | 所有人 |
+| `/psn 检查` | 立即拉取一次 | 管理员 |
+| `/psn 我` | 当前绑定的 PSN 账号 | 所有人 |
+
+### 和 NSO 的三个差异
+
+1. **presence 只能按人查。** 好友有 N 个，每轮就是 N 次请求。插件默认每次请求间隔 0.15 秒，好友多时一轮会明显变慢——建议用 `/psn 订阅 好友A,好友B` 只监控关心的人。
+2. **NPSSO 约 2 个月过期。** 过期后刷新令牌也失效，只能重新抓。`/psn 状态` 会显示是否还在登录态。
+3. **没有官方推送。** 只能轮询，延迟等于 `psn_poll_interval`（默认 120 秒）。
+
+### 获取 NPSSO
+
+1. 浏览器登录 https://www.playstation.com/
+2. 同一个浏览器打开 https://ca.account.sony.com/api/v1/ssocookie
+3. 页面显示 `{"npsso":"<64 位字符串>"}`，把值用 `/psn 登录 <NPSSO>` 发给机器人
+
+NPSSO 等同账号密码，建议私聊发送。
 | `/nso 订阅` | 本会话订阅全部好友动态 | 所有人 |
 | `/nso 订阅 好友A,好友B` | 只监控指定好友 | 所有人 |
 | `/nso 退订` | 关闭本会话推送 | 所有人 |
@@ -134,7 +168,7 @@ http://192.168.0.3:12345/api/znca/f
 | `render_card` | bool | `true` | 是否渲染卡片图片 |
 | `render_backend` | string | `pillow` | `pillow` 本地 Pillow（推荐）/ `auto` 先 T2I 再 Pillow / `t2i` 先 T2I 再 Pillow |
 | `default_subscriptions` | list | `[]` | 启动时自动订阅的会话 UMO |
-| `app_version` | string | `3.5.0` | NSO App 版本号，必须与 f 服务一致 |
+| `app_version` | string | `3.6.0` | NSO App 版本号，必须与 f 服务一致 |
 | `f_api_url` | string | `https://nxapi-znca-api.fancy.org.uk/api/znca/f` | f/加解密服务地址 |
 | `f_api_client_id` | string | 空 | nxapi-auth 客户端 ID |
 | `f_api_client_secret` | string | 空 | 普通 client_secret（nxapi-auth 暂无 UI，通常用下一条） |
@@ -169,11 +203,21 @@ http://192.168.0.3:12345/api/znca/f
 
 ## 关于"游戏记录"
 
-Nintendo 的 `/v4/Friend/List` 只暴露**当前正在玩的游戏**的 `totalPlayTime`（累计分钟）与 `firstPlayedAt`，不提供好友的完整游戏历史。因此：
+游戏记录有两个来源，互补使用：
 
-- `/nso 记录 <好友>` 的"官方累计"只对**当前游戏**有意义
-- 插件把每轮观测到的游玩区间写入本地 `sessions`，给出"近 7 天/30 天次数与时长""最近若干次游玩记录"
-- 这些本地记录依赖轮询：`enable_push` 关闭或插件长期停机时不会积累
+**官方 PlayLog**（`/v4/User/PlayLog/Show`，即 `/nso 游玩记录 <好友>`）
+
+- 返回"最近玩过的一批游戏"及各自的累计分钟数，条数通常不超过 20 款
+- 只有跨游戏的累计时长，**没有逐日明细**
+- 能否看到取决于对方的「游玩记录」隐私设置：`EVERYONE` / `FRIENDS` / `FAVORITE_FRIENDS` / `SELF`
+- 设为 `SELF` 时接口正常返回、列表为空，插件提示"没有可用的官方游玩记录"——**这不等于对方没玩过**
+
+**本地观测**（`/nso 记录 <好友>`）
+
+- 插件把每轮轮询到的游玩区间写入本地 `sessions`，给出"近 7 天/30 天次数与时长""最近若干次游玩记录"
+- 这是唯一能给出逐日明细的来源，但依赖轮询：`enable_push` 关闭或插件长期停机时不会积累
+
+`/nso 记录` 底部的"官方累计"仍然只对**当前正在玩的那款游戏**有意义，别把它当成该好友的总时长。
 
 ## 数据与隐私
 
@@ -204,7 +248,7 @@ Nintendo 的 `/v4/Friend/List` 只暴露**当前正在玩的游戏**的 `totalPl
 `X-znca-Client-Version` 不匹配。把 `f_api_client_version` 改成 nxapi-auth 为你的客户端签发的值（没有就保持默认）。
 
 **f 接口返回 `unsupported_version`**
-`app_version` 与 f 服务支持的版本不一致。看 `https://nxapi-znca-api.fancy.org.uk/api/znca/config` 的 `nso_version`，当前是 `3.5.0`。
+`app_version` 与 f 服务支持的版本不一致。看 `https://nxapi-znca-api.fancy.org.uk/api/znca/config` 的 `nso_version`，当前是 `3.6.0`。
 
 **`Coral 接口返回 status=9404`**
 凭证过期，插件会自动重新登录；如果连续出现，检查 `session_token` 是否被 Nintendo 注销。

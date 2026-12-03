@@ -47,8 +47,8 @@
   "app_version": {
     "description": "NSO App 版本号",
     "type": "string",
-    "hint": "必须与 f 服务支持的版本一致。当前 nxapi 公共实例为 3.5.0；Nintendo 更新后同步修改。",
-    "default": "3.5.0"
+    "hint": "必须与 f 服务支持的版本一致。当前 nxapi 公共实例为 3.6.0（Coral 360）；Nintendo 更新后同步修改。",
+    "default": "3.6.0"
   },
   "f_api_url": {
     "description": "f 参数 / 加解密服务地址",
@@ -133,5 +133,65 @@
     "type": "string",
     "hint": "pillow：本地 Pillow 直接出图（默认，推荐；不需要 T2I）；auto：先试 T2I，失败再用 Pillow；t2i：先试 T2I，失败再用 Pillow。可选值：pillow / auto / t2i。",
     "default": "pillow"
+  },
+  "psn_enable_poll": {
+    "description": "启用 PSN 后台轮询与推送",
+    "type": "bool",
+    "hint": "关闭后不再自动拉取 PSN 好友状态（手动 /psn 好友、/psn 查询 仍然可用）。",
+    "default": true
+  },
+  "psn_poll_interval": {
+    "description": "PSN 轮询间隔（秒）",
+    "type": "int",
+    "hint": "PSN 的 presence 只能按人查询，好友越多每轮耗时越长。建议 120–300 秒，最小 60。",
+    "default": 120
+  },
+  "psn_presence_gap": {
+    "description": "PSN 好友间请求间隔（秒）",
+    "type": "float",
+    "hint": "每个好友的 presence 请求之间等待多久，避免瞬时并发触发风控。默认 0.15。",
+    "default": 0.15
+  },
+  "psn_enable_push": {
+    "description": "启用 PSN 动态推送",
+    "type": "bool",
+    "hint": "好友开始游玩或切换游戏时，把卡片推送到订阅会话。",
+    "default": true
+  },
+  "psn_notify_game_start": {
+    "description": "PSN 推送「开始游玩」",
+    "type": "bool",
+    "hint": "好友从在线/离线变为正在游玩某游戏时推送卡片。",
+    "default": true
+  },
+  "psn_notify_game_change": {
+    "description": "PSN 推送「切换游戏」",
+    "type": "bool",
+    "hint": "好友从游戏 A 切换到游戏 B 时推送新卡片。",
+    "default": true
+  },
+  "psn_notify_game_stop": {
+    "description": "PSN 推送「结束游玩」",
+    "type": "bool",
+    "hint": "好友停止游玩时发送文本（含本次观测时长）。默认关闭。",
+    "default": false
+  },
+  "psn_max_push_per_cycle": {
+    "description": "PSN 单轮最大推送条数",
+    "type": "int",
+    "hint": "一轮变化过多时只推送前 N 条，避免刷屏。默认 6。",
+    "default": 6
+  },
+  "psn_friend_list_limit": {
+    "description": "PSN 好友列表显示上限",
+    "type": "int",
+    "hint": "/psn 好友 最多显示多少人。默认 30。",
+    "default": 30
+  },
+  "psn_user_agent": {
+    "description": "PSN 请求 User-Agent",
+    "type": "string",
+    "hint": "留空使用内置的 PlayStation App UA；一般不需要修改。",
+    "default": ""
   }
 }
