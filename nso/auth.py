@@ -509,7 +509,7 @@ class NintendoAuth:
 
     async def _f_headers(self) -> dict[str, str]:
         headers = {
-            "User-Agent": f"astrbot-nso-friends/2.0 (+{self.f_api_url})",
+            "User-Agent": "astrbot-nso-friends/2.5.5",
             "X-znca-Client-Version": self._f_client_version,
         }
         if self._f_client_id:

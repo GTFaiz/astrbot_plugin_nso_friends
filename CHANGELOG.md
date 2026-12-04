@@ -2,6 +2,13 @@
 
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## v2.5.5 — 2026-12-04
+
+### 修复
+
+- 修复 f 服务持续返回 `503 Service Unavailable`：请求头 `User-Agent` 里带有 `(+https://...)` 会被 Cloudflare/WAF 拦截，改用短 UA `astrbot-nso-friends/2.5.5`。
+- 已实测恢复：登录成功、好友列表返回 4 位好友。
+
 ## v2.5.4 — 2026-12-03
 
 ### 适配

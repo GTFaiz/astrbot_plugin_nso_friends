@@ -258,7 +258,7 @@ def _make_chain(components: list[Any]) -> Any:
     PLUGIN_NAME,
     "GTFaiz",
     "轮询 Nintendo Switch Online 与 PlayStation Network 好友状态，渲染游戏卡片推送到群，并支持查询好友游玩记录",
-    "2.5.4",
+    "2.5.5",
 )
 class NsoFriendsPlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig | None = None) -> None:
